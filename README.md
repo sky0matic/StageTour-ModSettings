@@ -2,7 +2,7 @@
 
 A BepInEx mod for **STAGE TOUR** (RedOctane, 2026) that adds a **Mods** screen to the game's menus, listing every installed mod and its settings. Other mods get a page automatically, without depending on this one.
 
-Status: v0.1.0. The Mods screen, pause/player menu lists, live editing and key recording work in game (native Linux build).
+Status: v0.1.1. The Mods screen, pause/player menu lists, live editing and key recording work in game (native Linux build, and the Windows build through Proton).
 
 ## Built with AI
 
@@ -127,6 +127,8 @@ Changes made on the Mods screen are written to your `ConfigEntry`, which saves y
 - `[Debug] DumpMenus` (default off): logs the game's menu layouts, for development
 
 ## Notes
+
+- Patch targets are checked against the Windows build, where identical functions are merged (see `docs/research.md`).
 
 - Built only from the game's own menu prefabs and stock Unity components (no injected classes).
 - Play offline with mods.

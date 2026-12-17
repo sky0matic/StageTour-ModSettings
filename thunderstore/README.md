@@ -15,7 +15,7 @@ With r2modman or the Thunderstore app: install, then launch the game through the
 
 Manually: install BepInEx 6 IL2CPP (bleeding edge), then put `StageTour.ModSettings.dll` in `BepInEx/plugins/ModSettings/`.
 
-**Platforms:** developed and tested on the native Linux build. Windows (and Proton) should work but is untested; reports are welcome on [GitHub](https://github.com/sky0matic/StageTour-ModSettings/issues).
+**Platforms:** tested on the native Linux build and on the Windows build through Proton. Native Windows should behave the same; reports are welcome on [GitHub](https://github.com/sky0matic/StageTour-ModSettings/issues).
 
 ## For mod authors
 

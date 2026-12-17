@@ -23,3 +23,9 @@ From the interop assemblies (decompiled in `../StageTour-MicPassthrough/.decomp`
 ## Main menu
 
 - `RebirthClient.Menu.MainMenu.MainMenu`: sub menus as CanvasGroups (`_mainSubMenu`, `_playSubMenu`, ...) of `AsyncButtonNavigatable`s; `PageManager` for full pages. The full Settings page is `RebirthClient.Menu.SettingsMenu.SettingsMenu` (tabs: general, audio, graphics, account, credits).
+
+## Windows build: identical code folding (crash at boot)
+
+The Windows GameAssembly.dll merges identical functions. `PanelMenu.OnInitialize` (and `OnRefresh`) are empty and share one address with 1,621 other methods (stream Flush, TLS callbacks...). A Harmony patch on one of them detours all of them, and the game dies at boot with "Fatal error in GC: SuspendThread loop failed". The Linux build doesn't fold them, so it only shows on Windows/Proton.
+
+Before patching a method, check that it has its own address in the Windows build: load GameAssembly.dll + global-metadata.dat with LibCpp2IL (in `BepInEx/core`) and look up `LibCpp2IlMain.MethodsByPtr[method.MethodPointer].Count`. Current patch targets all have count 1, except `PlayerPanel.Update` (shared with `UpdateDisconnected`) and `AsyncButtonNavigatable.OnSubmit` (shared with a compiler-generated base call), which are harmless.

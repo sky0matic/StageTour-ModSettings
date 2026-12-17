@@ -46,13 +46,18 @@ internal static class Patches
         catch (Exception e) { Plugin.Logger.LogError($"Pause: {e}"); }
     }
 
-    // Menus without their own OnInitialize (generic list menus, controller settings...): layout only.
-    [HarmonyPatch(typeof(PanelMenu), nameof(PanelMenu.OnInitialize))]
+    // Every panel menu, after its OnInitialize (generic list menus, controller settings...).
+    // Not PanelMenu.OnInitialize itself: on the Windows build that empty method shares its code
+    // with 1,600+ other empty methods (identical code folding), so patching it patches them all
+    // and crashes the game at boot. Initialize has its own code on both builds.
+    [HarmonyPatch(typeof(PanelMenu), nameof(PanelMenu.Initialize))]
     [HarmonyPostfix]
     private static void PanelMenu_Postfix(PanelMenu __instance)
     {
         try
         {
+            // These two are handled by their own patches above.
+            if (__instance.TryCast<ProfileSettingsPanelMenu>() != null || __instance.TryCast<PausePanelMenu>() != null) return;
             Dump.Once(__instance.GetIl2CppType().Name + " " + __instance.name, __instance.gameObject);
             Ui.OnMenuInitialized(__instance);
         }

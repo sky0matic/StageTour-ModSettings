@@ -63,7 +63,9 @@ internal static class Examples
 
         Add(text, "Hotkey", "F5", "Select it, then press a key. Text with the \"ModSettings.Key\" tag.",
             null, "ModSettings.Key");
-        Add(text, "FreeText", "Hello", "Text without a list is shown, but can only be changed in the config file.");
+        Add(text, "FreeText", "Hello", "Text without a list: select it and type.");
+        Add(text, "TextWithVariables", "{title} - {artist}", "Text with values the mod fills in, one \"ModSettings.Variable={title}|Song Title|Wonderful Night\" tag for each.",
+            null, "ModSettings.Variable={title}|Song Title|Wonderful Night", "ModSettings.Variable={artist}|Artist|The Examples", "ModSettings.Variable={score}|Score|123,456");
         Add(text, "ReadOnlyNumber", 42, "Any setting can be shown without being editable (ReadOnly).",
             null, new ConfigurationManagerAttributes { ReadOnly = true });
 

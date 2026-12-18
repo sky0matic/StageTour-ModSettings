@@ -44,7 +44,8 @@ internal static class ModsPage
     private static GameObject _page;
     private static Tab _shown;
     private static Bound _described;
-    private static bool _describedCapture;
+    private static string _describedText;
+    private static GameObject _textTpl;
 
     /// <summary>
     /// Builds the page and points the copied Settings button (<paramref name="modsButton"/>, wired to
@@ -122,7 +123,9 @@ internal static class ModsPage
         Clear(generalContent);
         try { AddDescriptionBox(general); }
         catch (Exception e) { Plugin.Logger.LogWarning($"Mods page description box: {e.Message}"); }
-        Plugin.Trace("templates ready");
+        try { _textTpl = CopyTextField(pagesParent, holder.transform, buttonTpl); }
+        catch (Exception e) { _textTpl = null; Plugin.Logger.LogWarning($"Mods page text box: {e.Message}"); }
+        Plugin.Trace($"templates ready, text box {(_textTpl != null ? "found" : "missing (text is read-only)")}");
 
         // 4. One tab per mod. Advanced rows and examples are built too, and shown or hidden live.
         _listedFor = null;
@@ -209,6 +212,7 @@ internal static class ModsPage
         rt.offsetMax = new Vector2(-30, DescriptionHeight - 15);
         var text = go.GetComponent<TMP_Text>();
         text.text = "";
+        text.parseCtrlCharacters = false; // a setting's "\n" is shown as typed, not as a line break
         text.enableWordWrapping = true;
         text.overflowMode = TextOverflowModes.Ellipsis;
         text.alignment = TextAlignmentOptions.TopLeft;
@@ -229,6 +233,144 @@ internal static class ModsPage
             r.anchoredPosition = new Vector2(r.anchoredPosition.x, top - (1 - r.pivot.y) * r.sizeDelta.y);
         }
         else r.offsetMin = new Vector2(r.offsetMin.x, r.offsetMin.y + DescriptionHeight);
+    }
+
+    private const float RowHeight = 60f;
+
+    /// <summary>
+    /// A settings row made from one of the game's text boxes (the login page's): the box's background
+    /// as the row, the setting's name on the left and the text on the right. The game's TextField does
+    /// the typing: it takes over menu input while editing, and needs nothing from its original page.
+    /// </summary>
+    private static GameObject CopyTextField(Transform pages, Transform holder, GameObject buttonTpl)
+    {
+        TextField source = null;
+        foreach (var f in pages.GetComponentsInChildren<TextField>(true))
+        {
+            if (f._inputField == null || f._inputField.contentType == TMP_InputField.ContentType.Password) continue;
+            source ??= f;
+            if (f.name == "UsernameInput") { source = f; break; }
+        }
+        var labelTpl = buttonTpl.transform.Find("Text")?.GetComponent<TMP_Text>();
+        if (source == null || labelTpl == null) return null;
+        Plugin.Trace($"text box: copying '{source.name}' of '{source.transform.parent?.name}'");
+
+        GameObject row = Object.Instantiate(source.gameObject, holder);
+        row.name = "ModSettingsText";
+        row.SetActive(true);
+        var field = row.GetComponent<TextField>();
+        field._pageManager = null; // found again from its new page
+        field._caret = null;
+        foreach (var c in row.GetComponentsInChildren<TMP_SelectionCaret>(true)) Object.DestroyImmediate(c.gameObject);
+
+        TMP_InputField input = field._inputField;
+        // Drop what the login page does with the text. The field adds its own listeners when it wakes.
+        input.m_OnEndEdit = new TMP_InputField.SubmitEvent();
+        input.m_OnSubmit = new TMP_InputField.SubmitEvent();
+        input.m_OnSelect = new TMP_InputField.SelectionEvent();
+        input.m_OnDeselect = new TMP_InputField.SelectionEvent();
+        input.m_OnValueChanged = new TMP_InputField.OnChangeEvent();
+        input.m_ContentType = TMP_InputField.ContentType.Standard;
+        input.m_InputType = TMP_InputField.InputType.Standard;
+        input.m_CharacterValidation = TMP_InputField.CharacterValidation.None;
+        input.m_LineType = TMP_InputField.LineType.SingleLine;
+        input.m_CharacterLimit = 0;
+        input.m_RichText = false;
+        input.m_OnFocusSelectAll = false;
+        input.m_ResetOnDeActivation = false;
+
+        var flex = row.GetComponent<FlexLayout>();
+        if (flex != null)
+        {
+            flex.Width = new Gilzoide.FlexUi.Yoga.YGValue { Value = 100, Unit = Gilzoide.FlexUi.Yoga.Unit.Percent };
+            flex.Height = new Gilzoide.FlexUi.Yoga.YGValue { Value = RowHeight, Unit = Gilzoide.FlexUi.Yoga.Unit.Point };
+            flex.FlexShrink = 0;
+        }
+
+        // Text on the right, where the other rows have their values.
+        var area = input.m_TextViewport;
+        area.anchorMin = new Vector2(0.38f, 0);
+        area.anchorMax = new Vector2(1, 1);
+        area.offsetMin = new Vector2(0, 4);
+        area.offsetMax = new Vector2(-20, -4);
+        var text = input.m_TextComponent;
+        text.richText = false;
+        text.parseCtrlCharacters = false;
+        text.fontSize = input.m_GlobalPointSize = labelTpl.fontSize;
+        var hint = input.m_Placeholder?.TryCast<TMP_Text>();
+        if (hint != null) { hint.fontSize = labelTpl.fontSize; Ui.SetText(hint, ""); }
+
+        GameObject label = Object.Instantiate(labelTpl.gameObject, row.transform);
+        label.name = "Text";
+        foreach (var c in label.GetComponents<Component>())
+        {
+            string n = c.GetIl2CppType().Name;
+            if (n is "LocalizeText" or "ColorStyler" or "FlexLayout") Object.DestroyImmediate(c);
+        }
+        var rt = label.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0, 0);
+        rt.anchorMax = new Vector2(0.37f, 1);
+        rt.pivot = new Vector2(0, 0.5f);
+        rt.offsetMin = new Vector2(20, 0);
+        rt.offsetMax = new Vector2(0, 0);
+        var lt = label.GetComponent<TMP_Text>();
+        lt.alignment = TextAlignmentOptions.MidlineLeft;
+        lt.color = Color.white;
+        return row;
+    }
+
+    /// <summary>
+    /// Under a text setting whose mod declares variables: a row that opens the list, and in it a row
+    /// to insert each one, so a controller is enough and nobody has to guess their names.
+    /// </summary>
+    private static IEnumerable<Bound> BuildVariableRows(Bound text, Transform content, GameObject buttonTpl, GameObject sliderTpl)
+    {
+        Bound Helper(string label, string description, Action press, bool inList)
+        {
+            var item = new SettingItem
+            {
+                Name = label, Description = description, Category = text.Item.Category, Kind = SettingKind.Button,
+                Advanced = text.Item.Advanced, Example = text.Item.Example, ShowIn = ShowIn.MainMenu, OnPress = press,
+            };
+            var b = new Bound { Item = item, ModName = text.ModName, Parent = text, InList = inList, HelperText = label };
+            BuildButton(b, content, buttonTpl);
+            return b;
+        }
+
+        Bound opener = null;
+        string Opener() => $"Insert a Variable{Rows.ValueAt}{(text.ListOpen ? "Hide list" : $"{text.Item.Variables.Length} available")}";
+        opener = Helper(Opener(), $"Values that {text.ModName} fills in. Select to list them.", () =>
+        {
+            text.ListOpen = !text.ListOpen;
+            opener.HelperText = Opener();
+            Rows.Show(opener);
+            _listedFor = null; // relist the rows on the next tick
+        }, false);
+        yield return opener;
+
+        var cursor = new Bound
+        {
+            Item = new SettingItem
+            {
+                Name = "   Move Cursor", Description = "Left and right choose where variables are inserted.", Category = text.Item.Category,
+                Kind = SettingKind.Slider, Max = 1, Step = 1, Advanced = text.Item.Advanced, Example = text.Item.Example, ShowIn = ShowIn.MainMenu,
+            },
+            ModName = text.ModName, Parent = text, InList = true, IsCursor = true,
+        };
+        cursor.Row = Object.Instantiate(sliderTpl, content);
+        cursor.Slider = cursor.Row.GetComponent<SliderField>();
+        cursor.Nav = cursor.Slider;
+        Ui.SetText(cursor.Row.transform.Find("Text")?.GetComponent<TMP_Text>(), cursor.Item.Name);
+        Rows.SetupSlider(cursor);
+        yield return cursor;
+
+        yield return Helper("   Delete Before Cursor", "Removes the variable or letter before the cursor.", () => Rows.DeleteLast(text), true);
+        yield return Helper("   Reset to Default", "Puts the original text back.", () => Rows.ResetText(text), true);
+        foreach (var v in text.Item.Variables)
+        {
+            string example = string.IsNullOrWhiteSpace(v.Example) ? "" : $" Example: {Rows.Literal(v.Example)}";
+            yield return Helper($"   {v.Name}{Rows.ValueAt}{Rows.Literal(v.Text)}", $"Inserts {v.Name}.{example}", () => Rows.InsertVariable(text, v), true);
+        }
     }
 
     private static void Clear(Transform t)
@@ -272,7 +414,10 @@ internal static class ModsPage
                 try
                 {
                     Bound b = BuildRow(item, mod.Name, content, toggleTpl, sliderTpl, carouselTpl, buttonTpl);
-                    if (b != null) { tab.Rows.Add(b); section.Rows.Add(b); }
+                    tab.Rows.Add(b);
+                    section.Rows.Add(b);
+                    if (item.Variables.Length > 0)
+                        foreach (var helper in BuildVariableRows(b, content, buttonTpl, sliderTpl)) { tab.Rows.Add(helper); section.Rows.Add(helper); }
                 }
                 catch (Exception e)
                 {
@@ -314,20 +459,42 @@ internal static class ModsPage
                 b.Carousel._value = 0;
                 b.Carousel.SetValueKeysWithoutNotify(keys.Cast<Il2CppSystem.Collections.Generic.IReadOnlyList<string>>());
                 break;
-            default: // Button, Key, ReadOnly: a plain button row showing "Name  value"
-                b.Row = Object.Instantiate(buttonTpl, content);
-                var button = b.Row.GetComponent<ButtonNavigatable>();
-                Ui.ResetEvents(button);
-                b.Nav = button;
-                b.Row.name = Ui.Register(_ => Rows.Press(b));
-                b.Label = b.Row.transform.Find("Text")?.GetComponent<TMP_Text>();
-                if (b.Label != null) b.Label.richText = true;
+            case SettingKind.Text when _textTpl != null:
+                b.Row = Object.Instantiate(_textTpl, content);
+                b.Field = b.Row.GetComponent<TextField>();
+                b.Nav = b.Field;
                 break;
+            default: // Button, Key, ReadOnly: a plain button row showing "Name  value"
+                BuildButton(b, content, buttonTpl);
+                return b;
         }
         var label = b.Row.transform.Find("Text")?.GetComponent<TMP_Text>();
-        if (b.Label == null && label != null) Ui.SetText(label, item.Name);
+        if (label != null) Ui.SetText(label, item.Name);
         Rows.Show(b);
         return b;
+    }
+
+    private static void BuildButton(Bound b, Transform content, GameObject buttonTpl)
+    {
+        b.Row = Object.Instantiate(buttonTpl, content);
+        var button = b.Row.GetComponent<ButtonNavigatable>();
+        Ui.ResetEvents(button);
+        b.Nav = button;
+        b.Row.name = Ui.Register(_ => Rows.Press(b));
+        b.Label = b.Row.transform.Find("Text")?.GetComponent<TMP_Text>();
+        if (b.Label != null) { b.Label.richText = true; b.Label.parseCtrlCharacters = false; }
+        Rows.Show(b);
+    }
+
+    /// <summary>The box under the list: the row's description, a hint while editing, and a text setting's preview.</summary>
+    private static string Describe(Bound sel)
+    {
+        if (sel == null) return "";
+        if (Rows.IsCapturing(sel)) return Rows.CaptureHint;
+        string text = sel.Field != null && sel.Field._inputField.isFocused ? "Type the text. Enter: done." : sel.Item.Description ?? "";
+        string preview = Rows.Preview(sel.Field != null || sel.Item.Kind == SettingKind.Text ? sel : sel.Parent);
+        if (sel.Parent != null) text += $"\n<b>Text:</b> {Rows.WithCursor(sel.Parent)}";
+        return preview == null ? text : $"{text}\n<b>Preview:</b> {Rows.Literal(preview)}";
     }
 
     private static bool _wasOpen;
@@ -359,6 +526,7 @@ internal static class ModsPage
                 foreach (var r in t.Rows)
                 {
                     if (r.Slider != null) Rows.SetupSlider(r);
+                    r.CursorPlaces = -1;
                     Rows.Show(r);
                 }
         }
@@ -378,12 +546,12 @@ internal static class ModsPage
             Navigatable current = _shown.Content.SelectedNavigatable;
             if (current != null) sel = _shown.Rows.FirstOrDefault(r => r.Nav != null && r.Nav.Pointer == current.Pointer);
         }
-        bool capturing = Rows.IsCapturing(sel);
-        if (sel != _described || capturing != _describedCapture)
+        string describe = Describe(sel);
+        if (sel != _described || describe != _describedText)
         {
             _described = sel;
-            _describedCapture = capturing;
-            if (_shown.Description != null) Ui.SetText(_shown.Description, capturing ? Rows.CaptureHint : sel?.Item.Description ?? "");
+            _describedText = describe;
+            if (_shown.Description != null) Ui.SetText(_shown.Description, describe);
         }
     }
 
@@ -405,7 +573,7 @@ internal static class ModsPage
                 bool secAny = false;
                 foreach (var b in sec.Rows)
                 {
-                    bool show = b.Item.Listed;
+                    bool show = b.Item.Listed && (!b.InList || b.Parent.ListOpen);
                     if (b.Row != null) b.Row.SetActive(show);
                     secAny |= show;
                 }
@@ -428,6 +596,7 @@ internal static class ModsPage
         foreach (var t in Tabs) if (t.Panel != null) t.Panel.SetActive(t == tab);
         _shown = tab;
         _described = null;
+        _describedText = null;
         foreach (var b in tab.Rows) Rows.Show(b);
         Plugin.Trace($"tab {tab.Mod.Name}");
     }

@@ -12,7 +12,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string Guid = "community.stagetour.modsettings";
     public const string Name = "Mod Settings";
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
 
     internal static ManualLogSource Logger;
     internal static ConfigEntry<bool> ShowAdvanced;

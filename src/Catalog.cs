@@ -26,6 +26,19 @@ public enum SettingKind
     Button,
     /// <summary>A keyboard key, recorded by pressing it. Stored as an Input System key name ("F5", "Space").</summary>
     Key,
+    /// <summary>Free text, typed in the game's own text box (Mods screen only).</summary>
+    Text,
+}
+
+/// <summary>Something a mod replaces inside a text setting, such as "{title}", offered in the menu to insert.</summary>
+public sealed class TextVariable
+{
+    /// <summary>What's inserted in the text.</summary>
+    public string Text;
+    /// <summary>Name in the menu.</summary>
+    public string Name;
+    /// <summary>Sample value for the preview; null if the mod gave none.</summary>
+    public string Example;
 }
 
 /// <summary>
@@ -59,6 +72,8 @@ public sealed class SettingItem
     public double Min, Max, Step;
     public int Decimals;
     public string[] Choices;
+    /// <summary>For text settings: what can be inserted. Empty if the mod declares none.</summary>
+    public TextVariable[] Variables = Array.Empty<TextVariable>();
     /// <summary>The config entry behind this row, if any.</summary>
     public ConfigEntryBase Entry;
     /// <summary>For buttons registered through the API.</summary>
@@ -203,7 +218,12 @@ internal static class Catalog
             item.Kind = SettingKind.Choice;
             item.Choices = strings;
         }
-        else if (t == typeof(string) || t.IsPrimitive) item.Kind = SettingKind.ReadOnly;
+        else if (t == typeof(string))
+        {
+            item.Kind = SettingKind.Text;
+            item.Variables = tags.Variables ?? Array.Empty<TextVariable>();
+        }
+        else if (t.IsPrimitive) item.Kind = SettingKind.ReadOnly;
         else return null; // Colors, vectors, keyboard shortcuts: not editable with a controller.
         return item;
     }
@@ -311,6 +331,8 @@ internal readonly struct Tags
     public readonly int? Order;
     /// <summary>A "ModSettings.Key" string tag: a text setting holding a key name, edited by pressing the key.</summary>
     public readonly bool IsKey;
+    /// <summary>"ModSettings.Variable=text|name|example" string tags, one per variable of a text setting; null if none.</summary>
+    public readonly TextVariable[] Variables;
     /// <summary>Slider/stepper increment: an "Increment" field, or a "ModSettings.Step=0.05" string tag.</summary>
     public readonly double? Step;
     public readonly string DispName, Category;
@@ -339,6 +361,7 @@ internal readonly struct Tags
         ShowIn where = 0;
         double? step = null;
         bool isKey = false;
+        List<TextVariable> variables = null;
         object attrs = null;
         foreach (object o in tags)
         {
@@ -350,24 +373,34 @@ internal readonly struct Tags
                 else if (str.StartsWith(StepTag, StringComparison.OrdinalIgnoreCase) &&
                          double.TryParse(str.AsSpan(StepTag.Length), NumberStyles.Float, CultureInfo.InvariantCulture, out double st) && st > 0)
                     step = st;
+                else if (str.StartsWith(VariableTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    string[] part = str.Substring(VariableTag.Length).Split('|', 3);
+                    if (part[0].Length == 0) continue;
+                    (variables ??= new List<TextVariable>()).Add(new TextVariable
+                    {
+                        Text = part[0],
+                        Name = part.Length > 1 && part[1].Length > 0 ? part[1] : part[0],
+                        Example = part.Length > 2 ? part[2] : null,
+                    });
+                }
             }
             else if (o != null && o.GetType().Name == "ConfigurationManagerAttributes") attrs = o;
         }
         var result = attrs != null ? new Tags(attrs, where, step) : new Tags(where, step);
-        return isKey ? result.WithKey() : result;
+        return new Tags(result, isKey, variables?.ToArray());
     }
 
-    public const string StepTag = "ModSettings.Step=", KeyTag = "ModSettings.Key";
+    public const string StepTag = "ModSettings.Step=", KeyTag = "ModSettings.Key", VariableTag = "ModSettings.Variable=";
 
     private Tags(ShowIn where, double? step) : this() { ShowIn = where; Step = step; }
 
-    private Tags(Tags t, bool isKey) : this()
+    private Tags(Tags t, bool isKey, TextVariable[] variables) : this()
     {
         this = t;
         IsKey = isKey;
+        Variables = variables;
     }
-
-    private Tags WithKey() => new Tags(this, true);
 
     private static T Get<T>(object o, string name)
     {

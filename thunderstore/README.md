@@ -7,7 +7,7 @@ Change your mods' settings in game instead of editing config files.
 
 Uses the game's own sliders, checkboxes and selectors, so controller, guitar and keyboard all work. The box under the list explains the highlighted setting. Hotkey settings are set by pressing the key.
 
-Works with any BepInEx mod's config, no changes needed: on/off settings become checkboxes, choices become selectors, numbers become sliders. Advanced and debug settings are hidden unless you turn on **Show Advanced** under Mod Settings.
+Works with any BepInEx mod's config, no changes needed: on/off settings become checkboxes, choices become selectors, numbers become sliders, and text gets a text box. Advanced and debug settings are hidden unless you turn on **Show Advanced** under Mod Settings.
 
 ## Install
 
@@ -21,7 +21,7 @@ Manually: install BepInEx 6 IL2CPP (bleeding edge), then put `StageTour.ModSetti
 
 Turn on **Show Examples** under Mod Settings to see every kind of setting in game.
 
-Your mod doesn't need to reference this one. Optional plain-text tags in a `ConfigDescription` choose where a setting shows (`"ModSettings.PauseMenu"`, `"ModSettings.PlayerMenu"`), mark a hotkey (`"ModSettings.Key"`) or set a slider step (`"ModSettings.Step=0.5"`). `ConfigurationManagerAttributes` (display name, order, advanced, category) are read too. There's also an optional API for buttons and more. See the [README on GitHub](https://github.com/sky0matic/StageTour-ModSettings#for-mod-authors).
+Your mod doesn't need to reference this one. Optional plain-text tags in a `ConfigDescription` choose where a setting shows (`"ModSettings.PauseMenu"`, `"ModSettings.PlayerMenu"`), mark a hotkey (`"ModSettings.Key"`) set a slider step (`"ModSettings.Step=0.5"`), or list the variables a text setting accepts (`"ModSettings.Variable={title}|Song Title|Example"`). `ConfigurationManagerAttributes` (display name, order, advanced, category) are read too. There's also an optional API for buttons and more. See the [README on GitHub](https://github.com/sky0matic/StageTour-ModSettings#for-mod-authors).
 
 ## Notes
 

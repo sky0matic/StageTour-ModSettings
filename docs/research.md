@@ -29,3 +29,13 @@ From the interop assemblies (decompiled in `../StageTour-MicPassthrough/.decomp`
 The Windows GameAssembly.dll merges identical functions. `PanelMenu.OnInitialize` (and `OnRefresh`) are empty and share one address with 1,621 other methods (stream Flush, TLS callbacks...). A Harmony patch on one of them detours all of them, and the game dies at boot with "Fatal error in GC: SuspendThread loop failed". The Linux build doesn't fold them, so it only shows on Windows/Proton.
 
 Before patching a method, check that it has its own address in the Windows build: load GameAssembly.dll + global-metadata.dat with LibCpp2IL (in `BepInEx/core`) and look up `LibCpp2IlMain.MethodsByPtr[method.MethodPointer].Count`. Current patch targets all have count 1, except `PlayerPanel.Update` (shared with `UpdateDisconnected`) and `AsyncButtonNavigatable.OnSubmit` (shared with a compiler-generated base call), which are harmless.
+
+## Text boxes
+
+`RebirthClient.Common.Menu.Settings.TextField : FieldNavigatable` wraps a `TMP_InputField`. None in Settings; the main menu scene has ten (`AccountSettingsMenu`, `ForgotPasswordScreen`), each a plain box: `SelectionOutline`, `TextArea/Placeholder`, `TextArea/Text`. From the Windows machine code:
+
+- `Awake` adds its own listeners to the input field's onSelect, onEndEdit and onDeselect, so clearing those events on an inactive copy only drops the original page's handlers.
+- `StartEditing` makes the field its NavGroup's navigation override (menu input goes to the field until `StopEditing`). `HandleInput` ignores the player using the keyboard; on other devices one button stops editing and left/right move the caret.
+- The `PageManager` (navbar hiding) comes from `GetComponentInParent`, null-checked.
+
+`TextEntryDialog` isn't used: it takes C# callbacks, which need class injection.

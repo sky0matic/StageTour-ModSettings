@@ -4,7 +4,8 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>StageTour.ModSettings</AssemblyName>
     <RootNamespace>ModSettings</RootNamespace>
-    <Version>0.2.0</Version>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <Version>0.3.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

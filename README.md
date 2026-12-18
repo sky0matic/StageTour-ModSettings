@@ -2,7 +2,7 @@
 
 A BepInEx mod for **STAGE TOUR** (RedOctane, 2026) that adds a **Mods** screen to the game's menus, listing every installed mod and its settings. Other mods get a page automatically, without depending on this one.
 
-Status: v0.2.0 ([changelog](thunderstore/CHANGELOG.md)). The Mods screen, pause/player menu lists, live editing and key recording work in game (native Linux build, and the Windows build through Proton).
+Status: v0.3.0 ([changelog](thunderstore/CHANGELOG.md)). The Mods screen, pause/player menu lists, live editing and key recording work in game (native Linux build, and the Windows build through Proton).
 
 ## Built with AI
 
@@ -47,7 +47,7 @@ Nothing to do: every `ConfigEntry` of every loaded plugin is listed, grouped by 
 | enum, or any value with `AcceptableValueList` | selector |
 | number with `AcceptableValueRange` | slider |
 | other numbers | stepper |
-| `string` without a list | read-only |
+| `string` without a list | text box (Mods screen only; tag it `ReadOnly` to prevent editing) |
 
 Sections named `Debug` or `Advanced` (or entries tagged `IsAdvanced`) are hidden unless **Show Advanced** is on (on the Mods screen, under Stage Tour Mod Settings; applies immediately).
 
@@ -69,7 +69,18 @@ Config.Bind("General", "Volume", 1.8f,
 
 Slider and stepper increments are picked from the range (about 20 to 100 steps). To choose one, add `"ModSettings.Step=0.05"`, or an `Increment` field on `ConfigurationManagerAttributes`.
 
-To make a text setting editable, give it an `AcceptableValueList<string>`: it becomes a selector. Without a list it's shown read-only.
+A text setting with an `AcceptableValueList<string>` becomes a selector. Without a list it's a text box: select it, type, and press Enter. The value is saved when typing ends. In the player and pause menus text is only shown, not edited.
+
+**Text with variables:** if your mod replaces parts of a text, such as `{title}`, add one `"ModSettings.Variable=text|name|example"` tag for each. The setting then gets an **Insert a Variable** list, so players don't have to guess (or type, on a controller), and a live preview made from the examples. Variables are inserted at the cursor, which can be moved from the same list and never sits inside a variable.
+
+```csharp
+Config.Bind("General", "Format", "{title} - {artist}",
+    new ConfigDescription("Text to show.", null,
+        "ModSettings.Variable={title}|Song Title|Wonderful Night",
+        "ModSettings.Variable={artist}|Artist|The Examples"));
+```
+
+The text is inserted exactly as given, so any syntax works (`{title}`, `%title%`, `$title`), except that it can't contain `|`. The name and example are optional. Your mod still does the replacing; unknown text is up to you.
 
 **Hotkeys:** a text setting tagged `"ModSettings.Key"` is set by pressing the key (Backspace cancels, Delete sets no key; not Esc, which is the game's menu key). It stores the Unity Input System key name (`F5`, `Space`, `Numpad1`), so read it with `Enum.TryParse<UnityEngine.InputSystem.Key>(value, out var k)` and `Keyboard.current[k].wasPressedThisFrame`. Text settings in a section or with a name containing "key", "shortcut" or "bind" whose value is already a key name are detected without the tag.
 

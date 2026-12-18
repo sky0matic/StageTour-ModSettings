@@ -13,7 +13,7 @@ This mod was built with AI assistance (Claude, through Claude Code): a human dev
 | Path | What |
 |---|---|
 | `src/` | Plugin source (C#, BepInEx 6 IL2CPP) |
-| `scripts/deploy.sh` | Builds the plugin and copies it into `BepInEx/plugins/ModSettings/` |
+| `scripts/deploy.sh` | Builds the plugin and copies it into `BepInEx/plugins/ModSettings/`, or into an r2modman profile with `--r2modman [profile]` |
 | `scripts/package.sh` | Builds the Thunderstore zip into `dist/`, and the GitHub release note from the changelog |
 | `thunderstore/` | Thunderstore manifest, icon, player README and changelog |
 | `docs/` | Research notes |
@@ -25,7 +25,7 @@ From [Thunderstore](https://thunderstore.io/c/stage-tour/) with r2modman or the 
 
 ## Build and install (development)
 
-Needs BepInEx 6 be.793 in the game folder and the .NET 8 SDK (see [Stage Tour Mic Passthrough's README](https://github.com/sky0matic/StageTour-MicPassthrough#setup-native-linux-build-for-development) for both). Then `scripts/deploy.sh`.
+Needs BepInEx 6 be.793 in the game folder and the .NET 8 SDK (see [Stage Tour Mic Passthrough's README](https://github.com/sky0matic/StageTour-MicPassthrough#setup-native-linux-build-for-development) for both). Then `scripts/deploy.sh`, or `scripts/deploy.sh --r2modman` if you start the game from r2modman (add a profile name if it isn't `Default`).
 
 ## Where to find it
 

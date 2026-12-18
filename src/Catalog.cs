@@ -51,6 +51,8 @@ public sealed class SettingItem
     public string Category;
     public int Order;
     public bool Advanced;
+    /// <summary>One of this mod's own examples, listed only while Show Examples is on.</summary>
+    internal bool Example;
     public ShowIn ShowIn;
     public SettingKind Kind;
     public bool Percent;
@@ -61,6 +63,9 @@ public sealed class SettingItem
     public ConfigEntryBase Entry;
     /// <summary>For buttons registered through the API.</summary>
     public Action OnPress;
+
+    /// <summary>Whether the Show Advanced and Show Examples settings let this row be listed now.</summary>
+    internal bool Listed => (Plugin.ShowAdvanced.Value || !Advanced) && (Plugin.ShowExamples.Value || !Example);
 
     /// <summary>Current value as text, as shown in the menu.</summary>
     public string ValueText()
@@ -88,11 +93,12 @@ public sealed class ModPage
     public readonly List<SettingItem> Items = new();
 
     /// <summary>Categories in display order: as first seen, advanced-only categories last.</summary>
-    public IEnumerable<string> Categories(bool showAdvanced, ShowIn place) =>
-        Visible(showAdvanced, place).Select(i => i.Category).Distinct();
+    public IEnumerable<string> Categories(ShowIn place, bool includeUnlisted = false) =>
+        Visible(place, includeUnlisted).Select(i => i.Category).Distinct();
 
-    public IEnumerable<SettingItem> Visible(bool showAdvanced, ShowIn place) =>
-        Items.Where(i => (showAdvanced || !i.Advanced) && (place == ShowIn.MainMenu || (i.ShowIn & place) != 0));
+    /// <summary>The rows offered in a menu; <paramref name="includeUnlisted"/> adds advanced rows and examples that are switched off.</summary>
+    public IEnumerable<SettingItem> Visible(ShowIn place, bool includeUnlisted = false) =>
+        Items.Where(i => (includeUnlisted || i.Listed) && (place == ShowIn.MainMenu || (i.ShowIn & place) != 0));
 }
 
 /// <summary>
@@ -124,6 +130,7 @@ internal static class Catalog
                         if (item != null) page.Items.Add(item);
                     }
                 Registry.AddTo(page);
+                if (page.Guid == Plugin.Guid) Examples.AddTo(page);
                 // Stable sort: Order first, then the order the mod bound them in (file order).
                 var sorted = page.Items.Select((it, i) => (it, i))
                     .OrderBy(x => x.it.Advanced).ThenBy(x => -x.it.Order).ThenBy(x => x.i).Select(x => x.it).ToList();
@@ -176,7 +183,7 @@ internal static class Catalog
                 item.Min = min;
                 item.Max = max;
                 item.Step = tags.Step ?? StepFor(t, max - min, item.Percent);
-                item.Decimals = item.Percent ? 0 : Math.Max(0, (int)Math.Ceiling(-Math.Log10(item.Step) - 1e-9));
+                item.Decimals = item.Percent ? 0 : DecimalsFor(item.Step);
             }
             else if (acc != null && TryList(acc, out string[] values))
             {
@@ -187,7 +194,7 @@ internal static class Catalog
             {
                 item.Kind = SettingKind.Stepper;
                 item.Step = tags.Step ?? StepFor(t, Math.Abs(Convert.ToDouble(entry.DefaultValue, CultureInfo.InvariantCulture)) * 2, false);
-                item.Decimals = IsInteger(t) ? 0 : Math.Max(0, (int)Math.Ceiling(-Math.Log10(item.Step) - 1e-9));
+                item.Decimals = IsInteger(t) ? 0 : DecimalsFor(item.Step);
             }
         }
         else if (t == typeof(string) && (tags.IsKey || LooksLikeKey(entry))) item.Kind = SettingKind.Key;
@@ -245,6 +252,14 @@ internal static class Catalog
         if (span / step > 100) step *= 5;
         if (IsInteger(t)) step = Math.Max(1, Math.Round(step));
         return step;
+    }
+
+    /// <summary>Decimals needed to write a step exactly: 0.1 → 1, 0.25 → 2.</summary>
+    private static int DecimalsFor(double step)
+    {
+        int d = 0;
+        while (d < 6 && Math.Abs(Math.Round(step, d) - step) > 1e-9) d++;
+        return d;
     }
 
     private static bool TryRange(AcceptableValueBase acc, out double min, out double max)

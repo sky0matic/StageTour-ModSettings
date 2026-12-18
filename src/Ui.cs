@@ -38,8 +38,7 @@ internal static class Ui
     {
         Plugin.Trace($"AddPanelButton: {menu.GetIl2CppType().Name} ({place})");
         if (HasOurs(menu.transform)) return;
-        bool adv = Plugin.ShowAdvanced.Value;
-        if (!Catalog.Build().Any(p => p.Visible(adv, place).Any()))
+        if (!Catalog.Build().Any(p => p.Visible(place).Any()))
         {
             Plugin.Trace($"no mod offers settings in {place}: no button");
             return;
@@ -340,9 +339,8 @@ internal static class Ui
         {
             var pages = Catalog.Build();
             LogCatalog(pages);
-            bool adv = Plugin.ShowAdvanced.Value;
             var rows = pages
-                .Where(p => p.Visible(adv, place).Any())
+                .Where(p => p.Visible(place).Any())
                 .Select(p => new Row(p.Name, true, () => OpenModPage(menu, p, place)))
                 .ToList();
             if (rows.Count == 0) rows.Add(new Row("No mod settings", false, null));
@@ -354,12 +352,11 @@ internal static class Ui
         Plugin.Logger.LogInfo($"Mod page: {page.Name}");
         PushList(from, new Page(page.Name, menu =>
         {
-            bool adv = Plugin.ShowAdvanced.Value;
             var rows = new List<Row>();
-            foreach (string cat in page.Categories(adv, place))
+            foreach (string cat in page.Categories(place))
             {
                 rows.Add(new Row($"<b>{Catalog.Pretty(cat)}</b>", false, null, header: true));
-                foreach (var item in page.Visible(adv, place).Where(i => i.Category == cat))
+                foreach (var item in page.Visible(place).Where(i => i.Category == cat))
                 {
                     // Pressing steps the value (flip, next choice, one step up, record a key).
                     var b = new Bound { Item = item, ModName = page.Name };

@@ -1,6 +1,6 @@
 {
   "name": "ModSettings",
-  "version_number": "0.1.1",
+  "version_number": "0.2.0",
   "website_url": "https://github.com/sky0matic/StageTour-ModSettings",
   "description": "Adds a Mods screen to the main menu (and optionally the pause menu) to change every installed mod's settings in game, with controller, guitar or keyboard. No code needed in other mods.",
   "dependencies": [

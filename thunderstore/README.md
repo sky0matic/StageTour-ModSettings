@@ -19,6 +19,8 @@ Manually: install BepInEx 6 IL2CPP (bleeding edge), then put `StageTour.ModSetti
 
 ## For mod authors
 
+Turn on **Show Examples** under Mod Settings to see every kind of setting in game.
+
 Your mod doesn't need to reference this one. Optional plain-text tags in a `ConfigDescription` choose where a setting shows (`"ModSettings.PauseMenu"`, `"ModSettings.PlayerMenu"`), mark a hotkey (`"ModSettings.Key"`) or set a slider step (`"ModSettings.Step=0.5"`). `ConfigurationManagerAttributes` (display name, order, advanced, category) are read too. There's also an optional API for buttons and more. See the [README on GitHub](https://github.com/sky0matic/StageTour-ModSettings#for-mod-authors).
 
 ## Notes

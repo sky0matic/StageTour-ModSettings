@@ -95,7 +95,8 @@ internal static class Rows
         if (b.Toggle != null) return b.Toggle._value;
         if (b.Slider != null)
         {
-            double v = Math.Round(b.Slider._value, Math.Max(0, b.Item.Decimals));
+            // Decimals is what's displayed: "50%" has none, but is stored as 0.5.
+            double v = Math.Round(b.Slider._value, b.Item.Percent ? 4 : Math.Max(0, b.Item.Decimals));
             return t.IsEnum ? null : Convert.ChangeType(v, t, CultureInfo.InvariantCulture);
         }
         if (b.Carousel != null)

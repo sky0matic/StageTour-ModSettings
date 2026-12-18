@@ -2,7 +2,7 @@
 
 A BepInEx mod for **STAGE TOUR** (RedOctane, 2026) that adds a **Mods** screen to the game's menus, listing every installed mod and its settings. Other mods get a page automatically, without depending on this one.
 
-Status: v0.1.1. The Mods screen, pause/player menu lists, live editing and key recording work in game (native Linux build, and the Windows build through Proton).
+Status: v0.2.0 ([changelog](thunderstore/CHANGELOG.md)). The Mods screen, pause/player menu lists, live editing and key recording work in game (native Linux build, and the Windows build through Proton).
 
 ## Built with AI
 
@@ -14,8 +14,8 @@ This mod was built with AI assistance (Claude, through Claude Code): a human dev
 |---|---|
 | `src/` | Plugin source (C#, BepInEx 6 IL2CPP) |
 | `scripts/deploy.sh` | Builds the plugin and copies it into `BepInEx/plugins/ModSettings/` |
-| `scripts/package.sh` | Builds the Thunderstore zip into `dist/` |
-| `thunderstore/` | Thunderstore manifest, icon and player README |
+| `scripts/package.sh` | Builds the Thunderstore zip into `dist/`, and the GitHub release note from the changelog |
+| `thunderstore/` | Thunderstore manifest, icon, player README and changelog |
 | `docs/` | Research notes |
 | `AI-DISCLAIMER.md` | How this mod was built with AI, and what that means for you |
 
@@ -50,6 +50,8 @@ Nothing to do: every `ConfigEntry` of every loaded plugin is listed, grouped by 
 | `string` without a list | read-only |
 
 Sections named `Debug` or `Advanced` (or entries tagged `IsAdvanced`) are hidden unless **Show Advanced** is on (on the Mods screen, under Stage Tour Mod Settings; applies immediately).
+
+To see each kind in game, turn on **Show Examples** in the same place: sample settings appear on Mod Settings' own page (and in the player and pause menus). They do nothing and aren't saved. Their code is in [src/Examples.cs](src/Examples.cs).
 
 ### Optional tags (no reference needed)
 
@@ -124,6 +126,7 @@ Changes made on the Mods screen are written to your `ConfigEntry`, which saves y
 `BepInEx/config/community.stagetour.modsettings.cfg`:
 
 - `ShowAdvanced` (default off): also list `[Debug]`/advanced settings
+- `ShowExamples` (default off): also list an example of each kind of setting
 - `[Debug] DumpMenus` (default off): logs the game's menu layouts, for development
 
 ## Notes

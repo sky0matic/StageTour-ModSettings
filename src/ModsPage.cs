@@ -124,14 +124,13 @@ internal static class ModsPage
         catch (Exception e) { Plugin.Logger.LogWarning($"Mods page description box: {e.Message}"); }
         Plugin.Trace("templates ready");
 
-        // 4. One tab per mod. Advanced rows are built too, and shown or hidden by ShowAdvanced live.
-        const bool adv = true;
-        _advancedShown = null;
-        var mods = Catalog.Build().Where(m => m.Visible(adv, ShowIn.MainMenu).Any()).ToList();
+        // 4. One tab per mod. Advanced rows and examples are built too, and shown or hidden live.
+        _listedFor = null;
+        var mods = Catalog.Build().Where(m => m.Visible(ShowIn.MainMenu, includeUnlisted: true).Any()).ToList();
         foreach (var mod in mods)
         {
             int sideBefore = sidebar.childCount, panelsBefore = panels.childCount;
-            try { Tabs.Add(BuildTab(mod, adv, sidebar, panels, sideTpl, general.gameObject, headerTpl, toggleTpl, sliderTpl, carouselTpl, buttonTpl)); }
+            try { Tabs.Add(BuildTab(mod, sidebar, panels, sideTpl, general.gameObject, headerTpl, toggleTpl, sliderTpl, carouselTpl, buttonTpl)); }
             catch (Exception e)
             {
                 Plugin.Logger.LogError($"Mods page, {mod.Name}: {e}");
@@ -237,7 +236,7 @@ internal static class ModsPage
         for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject);
     }
 
-    private static Tab BuildTab(ModPage mod, bool adv, Transform sidebar, Transform panels, GameObject sideTpl, GameObject panelTpl,
+    private static Tab BuildTab(ModPage mod, Transform sidebar, Transform panels, GameObject sideTpl, GameObject panelTpl,
         GameObject headerTpl, GameObject toggleTpl, GameObject sliderTpl, GameObject carouselTpl, GameObject buttonTpl)
     {
         var tab = new Tab { Mod = mod };
@@ -260,13 +259,13 @@ internal static class ModsPage
         Transform content = tab.Panel.transform.Find("Viewport/Content");
         tab.Content = content.GetComponent<NavGroup>();
 
-        foreach (string cat in mod.Categories(adv, ShowIn.MainMenu))
+        foreach (string cat in mod.Categories(ShowIn.MainMenu, includeUnlisted: true))
         {
             GameObject header = Object.Instantiate(headerTpl, content);
             Ui.SetText(header.GetComponent<TMP_Text>(), Catalog.Pretty(cat));
             var section = new Section { Header = header };
             tab.Sections.Add(section);
-            foreach (var item in mod.Visible(adv, ShowIn.MainMenu).Where(i => i.Category == cat))
+            foreach (var item in mod.Visible(ShowIn.MainMenu, includeUnlisted: true).Where(i => i.Category == cat))
             {
                 // One bad row is skipped, not the whole tab.
                 int before = content.childCount;
@@ -363,7 +362,7 @@ internal static class ModsPage
                     Rows.Show(r);
                 }
         }
-        ApplyAdvanced();
+        ApplyListed();
 
         // The highlighted sidebar entry picks the panel, as in Settings.
         foreach (var tab in Tabs)
@@ -388,14 +387,15 @@ internal static class ModsPage
         }
     }
 
-    private static bool? _advancedShown;
+    /// <summary>The Show Advanced and Show Examples values the rows on screen match.</summary>
+    private static (bool advanced, bool examples)? _listedFor;
 
-    /// <summary>Shows or hides advanced rows (and sections and tabs left empty) when ShowAdvanced changes.</summary>
-    private static void ApplyAdvanced()
+    /// <summary>Shows or hides advanced rows and examples (and sections and tabs left empty) when their setting changes.</summary>
+    private static void ApplyListed()
     {
-        bool adv = Plugin.ShowAdvanced.Value;
-        if (_advancedShown == adv) return;
-        _advancedShown = adv;
+        var now = (advanced: Plugin.ShowAdvanced.Value, examples: Plugin.ShowExamples.Value);
+        if (_listedFor == now) return;
+        _listedFor = now;
         NavGroup sidebar = null;
         foreach (var tab in Tabs)
         {
@@ -405,7 +405,7 @@ internal static class ModsPage
                 bool secAny = false;
                 foreach (var b in sec.Rows)
                 {
-                    bool show = adv || !b.Item.Advanced;
+                    bool show = b.Item.Listed;
                     if (b.Row != null) b.Row.SetActive(show);
                     secAny |= show;
                 }
@@ -420,7 +420,7 @@ internal static class ModsPage
             }
         }
         sidebar?.NotifyNavigatablesUpdated();
-        Plugin.Trace($"advanced settings {(adv ? "shown" : "hidden")}");
+        Plugin.Trace($"advanced settings {(now.advanced ? "shown" : "hidden")}, examples {(now.examples ? "shown" : "hidden")}");
     }
 
     private static void ShowTab(Tab tab)
